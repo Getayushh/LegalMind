@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+pydantic
+python-multipart
+requests
+chromadb
+pymupdf
+
+langchain
+langchain-core
+langchain-groq
+langchain-google-genai
+
+python-dotenv
