@@ -21,6 +21,26 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4) if text else 0
 
 
+def _extract_text_content(raw_content: object) -> str:
+    """
+    Extracts clean plain/markdown text from LangChain message content.
+    Fixes langchain-google-genai v4+ returning list-of-dicts blocks such as:
+    [{'type': 'text', 'text': '...', 'extras': {'signature': '...'}}].
+    """
+    if isinstance(raw_content, str):
+        return raw_content
+    if isinstance(raw_content, list):
+        parts: list[str] = []
+        for item in raw_content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                if item.get("type") in (None, "text") and item.get("text"):
+                    parts.append(str(item["text"]))
+        return "\n".join(parts).strip()
+    return str(raw_content)
+
+
 def _classify_error(exc: Exception, provider: str) -> LLMProviderError:
     msg = str(exc)
     low = msg.lower()
@@ -57,19 +77,24 @@ class GeminiProvider(BaseLLMProvider):
 
         start = time.monotonic()
         try:
+            extra_kwargs: dict = {}
+            if "2.5-flash" in self.model and not request.json_mode:
+                # Disable hidden thinking tokens for fast, free-tier-friendly Q&A responses
+                extra_kwargs["thinking_budget"] = 0
             llm = ChatGoogleGenerativeAI(
                 model=self.model,
                 google_api_key=self.api_key,
                 temperature=request.temperature,
                 max_output_tokens=request.max_tokens,
                 timeout=timeout,
+                **extra_kwargs,
             )
             messages = [
                 SystemMessage(content=request.system_prompt),
                 HumanMessage(content=request.user_prompt),
             ]
             result = llm.invoke(messages)
-            content = result.content if isinstance(result.content, str) else str(result.content)
+            content = _extract_text_content(result.content)
             usage = getattr(result, "usage_metadata", None) or {}
             in_tok = int(usage.get("input_tokens") or _estimate_tokens(request.system_prompt + request.user_prompt))
             out_tok = int(usage.get("output_tokens") or _estimate_tokens(content))
@@ -119,7 +144,7 @@ class GroqProvider(BaseLLMProvider):
                 HumanMessage(content=request.user_prompt),
             ]
             result = llm.invoke(messages)
-            content = result.content if isinstance(result.content, str) else str(result.content)
+            content = _extract_text_content(result.content)
             usage = getattr(result, "usage_metadata", None) or {}
             in_tok = int(usage.get("input_tokens") or _estimate_tokens(request.system_prompt + request.user_prompt))
             out_tok = int(usage.get("output_tokens") or _estimate_tokens(content))

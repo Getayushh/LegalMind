@@ -83,6 +83,9 @@ class Settings(BaseSettings):
 
     # Rate Limiting
     rate_limit_requests_per_minute: int = 60
+    investigate_rate_limit_per_minute: int = 4
+    investigate_max_tool_turns: int = 3
+    investigate_model: str = ""
 
     @field_validator("max_upload_mb")
     @classmethod

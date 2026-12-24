@@ -86,7 +86,8 @@ class InMemoryRateLimiter:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
 
-    def allow(self, key: str) -> bool:
+    def check(self, key: str) -> tuple[bool, int, int]:
+        """Returns (allowed, remaining_requests, retry_after_seconds)."""
         now = time.monotonic()
         cutoff = now - self.window_seconds
         with self._lock:
@@ -94,9 +95,15 @@ class InMemoryRateLimiter:
             while q and q[0] < cutoff:
                 q.popleft()
             if len(q) >= self.max_requests:
-                return False
+                retry_after = max(1, int(self.window_seconds - (now - q[0])) + 1)
+                return False, 0, retry_after
             q.append(now)
-            return True
+            remaining = max(0, self.max_requests - len(q))
+            return True, remaining, 0
+
+    def allow(self, key: str) -> bool:
+        allowed, _, _ = self.check(key)
+        return allowed
 
     def reset(self) -> None:
         with self._lock:

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.core_routes import auth_router, contracts_router, health_router, orgs_router
+from app.api.v1.investigation_routes import investigation_router
 from app.api.v1.ops_routes import (
     admin_router,
     audit_router,
@@ -23,6 +24,7 @@ for sub_router in (
     auth_router,
     orgs_router,
     contracts_router,
+    investigation_router,
     reviews_router,
     negotiations_router,
     comparisons_router,

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AlertBanner, LoadingRows, SeverityBadge, StatusBadge } from "@/components/Badges";
+import { RichAnswer } from "@/components/RichAnswer";
 import { API_BASE_URL, apiFetch } from "@/lib/api";
 import type { ClauseItem, Contract, ReviewFinding } from "@/lib/types";
 
@@ -30,12 +31,23 @@ export default function ContractWorkspacePage() {
   const contractId = String(params.id || "");
   const [data, setData] = useState<ContractDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"clauses" | "findings" | "qa" | "versions">("clauses");
+  const [tab, setTab] = useState<"clauses" | "findings" | "qa" | "investigate" | "versions">("clauses");
   const [notice, setNotice] = useState<{ type: "error" | "success" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<{ answer: string; provider?: string; sources: { section_title: string; page_number: number; score: number }[] } | null>(null);
+
+  const [invQuestion, setInvQuestion] = useState("");
+  const [invResult, setInvResult] = useState<{
+    workflow_id: string;
+    answer: string;
+    provider: string;
+    turns_used: number;
+    tool_trace: { turn: number; tool_name: string; args: Record<string, unknown>; status: string; result_preview: string }[];
+    verified_citations: { quote: string; verified: boolean; actual_page?: number | null }[];
+    rate_limit?: { limit_per_minute: number; remaining: number };
+  } | null>(null);
 
   async function load() {
     setLoading(true);
@@ -118,6 +130,24 @@ export default function ContractWorkspacePage() {
       setAnswer(res);
     } catch (err: unknown) {
       setNotice({ type: "error", text: err instanceof Error ? err.message : "Q&A request failed." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleInvestigate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!invQuestion.trim()) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await apiFetch<NonNullable<typeof invResult>>(
+        `/api/v1/contracts/${contractId}/investigate`,
+        { method: "POST", body: JSON.stringify({ question: invQuestion }) }
+      );
+      setInvResult(res);
+    } catch (err: unknown) {
+      setNotice({ type: "error", text: err instanceof Error ? err.message : "Investigation failed." });
     } finally {
       setBusy(false);
     }
@@ -230,6 +260,7 @@ export default function ContractWorkspacePage() {
             { id: "clauses", label: `Clauses (${data.clauses.length})` },
             { id: "findings", label: `Risk Findings (${data.findings.length})` },
             { id: "qa", label: "Hybrid RAG Q&A" },
+            { id: "investigate", label: "Investigation Agent" },
             { id: "versions", label: `Versions (${data.versions.length})` },
           ].map((t) => (
             <button
@@ -330,9 +361,7 @@ export default function ContractWorkspacePage() {
                   <p className="text-xs text-slate-500 mb-2">
                     Source: {answer.provider || "hybrid-retrieval"}
                   </p>
-                  <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
-                    {answer.answer}
-                  </p>
+                  <RichAnswer text={answer.answer} />
                   {answer.sources?.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {answer.sources.map((s, i) => (
@@ -340,6 +369,84 @@ export default function ContractWorkspacePage() {
                           {s.section_title} · Page {s.page_number} · Score {s.score}
                         </span>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "investigate" && (
+            <div className="space-y-4">
+              <div className="text-xs text-slate-600 bg-indigo-50/70 border border-indigo-200/80 rounded-lg px-3.5 py-2.5">
+                <strong>Read-Only Tool-Calling Agent:</strong> Chooses its own safe tools (metadata, hybrid search, page lookup, playbook, deadline calculator, quote verifier) up to 3 turns. Strictly rate-limited to protect free-tier AI quotas.
+              </div>
+              <form onSubmit={handleInvestigate} className="flex gap-2">
+                <input
+                  value={invQuestion}
+                  onChange={(e) => setInvQuestion(e.target.value)}
+                  placeholder='e.g. "If we terminate before expiry, what notice deadline applies and does it meet company policy?"'
+                  className="flex-1 px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !invQuestion.trim()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> {busy ? "Investigating..." : "Investigate"}
+                </button>
+              </form>
+              {invResult && (
+                <div className="space-y-4">
+                  <div className="border border-slate-200 rounded-lg p-4 bg-slate-50">
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500 mb-2">
+                      <span>
+                        Provider: <strong>{invResult.provider}</strong> · Tool turns: <strong>{invResult.turns_used}</strong>
+                      </span>
+                      {invResult.rate_limit && (
+                        <span>
+                          Rate limit remaining: <strong>{invResult.rate_limit.remaining}/{invResult.rate_limit.limit_per_minute}</strong> per min
+                        </span>
+                      )}
+                    </div>
+                    <RichAnswer text={invResult.answer} />
+                    {invResult.verified_citations.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-slate-200 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">Quote Verification</p>
+                        {invResult.verified_citations.map((vc, i) => (
+                          <div key={i} className="text-xs flex items-center gap-2">
+                            <StatusBadge status={vc.verified ? "verified" : "downgraded"} />
+                            <span className="text-slate-700 italic">&ldquo;{vc.quote}&rdquo;</span>
+                            {vc.actual_page && <span className="text-[11px] text-indigo-700">(Page {vc.actual_page})</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {invResult.tool_trace.length > 0 && (
+                    <div className="border border-slate-200 rounded-lg overflow-hidden">
+                      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                        Dynamic Tool Execution Trace ({invResult.tool_trace.length} calls)
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                        {invResult.tool_trace.map((step, i) => (
+                          <div key={i} className="px-4 py-3 text-xs">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <div className="flex items-center gap-2">
+                                <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded text-[10px] font-semibold">
+                                  Turn {step.turn}
+                                </span>
+                                <code className="font-semibold text-slate-900">{step.tool_name}</code>
+                              </div>
+                              <StatusBadge status={step.status} />
+                            </div>
+                            <p className="text-[11px] text-slate-500 font-mono">
+                              args: {JSON.stringify(step.args)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

@@ -60,3 +60,16 @@ class NegotiationState(BaseAgentState, total=False):
     verified_proposals: list[dict[str, Any]]
     negotiation_summary: str
     email_draft: dict[str, Any]
+
+
+class InvestigationState(BaseAgentState, total=False):
+    question: str
+    turns_used: int
+    max_tool_turns: int
+    conversation: list[dict[str, Any]]
+    pending_tool_calls: list[dict[str, Any]]
+    tool_trace: list[dict[str, Any]]
+    seen_calls: list[str]
+    answer: str
+    verified_citations: list[dict[str, Any]]
+    provider_used: str
