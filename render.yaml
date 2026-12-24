@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: legalmind-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: ENABLE_LLM_FALLBACK
+        value: "false"
+      - key: ALLOW_DEV_AUTH_BYPASS
+        value: "false"
+      - key: MAX_UPLOAD_MB
+        value: "15"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: legalmind-private
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SCHEDULER_SECRET_TOKEN
+        sync: false

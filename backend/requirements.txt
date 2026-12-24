@@ -1,14 +1,32 @@
-fastapi
-uvicorn
-pydantic
-python-multipart
-requests
-chromadb
-pymupdf
+fastapi>=0.115
+uvicorn>=0.34
+pydantic>=2.10
+pydantic-settings>=2.7
+python-multipart>=0.0.18
+python-dotenv>=1.0
+requests>=2.32
+httpx>=0.28
+tenacity>=9.0
 
-langchain
-langchain-core
-langchain-groq
-langchain-google-genai
+# Database & Migrations
+sqlalchemy>=2.0
+alembic>=1.14
+psycopg[binary]>=3.2
+pgvector>=0.3
 
-python-dotenv
+# Document Processing
+pymupdf>=1.25
+python-docx>=1.1
+
+# AI & Agent Orchestration
+langchain>=0.3
+langchain-core>=0.3
+langchain-google-genai>=2.0
+langchain-groq>=0.2
+langgraph>=0.3
+langgraph-checkpoint>=2.0
+langgraph-checkpoint-postgres>=2.0
+google-auth>=2.38
+
+# Optional Legacy Vector Store (dev compatibility)
+chromadb>=0.6

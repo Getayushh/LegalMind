@@ -1,21 +1,32 @@
 # Python
 venv/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
 
 # Node
 node_modules/
 .next/
+out/
 
-# Env
+# Environment & Secrets
 .env
-.env.local
+.env.*
+!.env.example
+*serviceAccount*.json
+*credentials*.json
 
-# VS Code
-.vscode/
-
-# OS
-.DS_Store
-
-# uploads
+# Local dev databases & temporary storage
+*.db
+*.sqlite
+*.sqlite3
+.local_storage/
 uploads/
+backend/uploads/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
